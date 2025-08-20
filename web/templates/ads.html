@@ -1,0 +1,619 @@
+{% extends "base.html" %}
+
+{% block title %}Объявления - Rieltor Bidder{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-card-list"></i> Объявления</h2>
+    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addAdModal">
+        <i class="bi bi-plus-square"></i> Добавить объявление
+    </button>
+</div>
+
+<!-- Фильтры -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row align-items-end">
+            <div class="col-md-4">
+                <label for="userFilter" class="form-label">Фильтр по пользователю:</label>
+                <select id="userFilter" class="form-select">
+                    <option value="">Все пользователи</option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="statusFilter" class="form-label">Статус:</label>
+                <select id="statusFilter" class="form-select">
+                    <option value="">Все объявления</option>
+                    <option value="active">Только активные</option>
+                    <option value="inactive">Только неактивные</option>
+                </select>
+            </div>
+            <div class="col-md-4 mt-2">
+                <button class="btn btn-outline-primary" onclick="loadAds()">
+                    <i class="bi bi-arrow-clockwise"></i> Обновить
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-list-ul"></i> Список объявлений</h5>
+    </div>
+    <div class="card-body">
+        <div id="loading" class="text-center py-3">
+            <div class="spinner-border text-success" role="status">
+                <span class="visually-hidden">Загрузка...</span>
+            </div>
+        </div>
+        
+        <div id="ads-list" style="display: none;">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID объявления</th>
+                            <th>Пользователь</th>
+                            <th>Макс. ставка</th>
+                            <th>Текущая ставка</th>
+                            <th>Автопереставление</th>
+                            <th>Опции</th>
+                            <th>Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ads-table-body">
+                        <!-- Данные будут загружены через JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="no-ads" class="text-center py-4" style="display: none;">
+            <i class="bi bi-card-text text-muted" style="font-size: 3rem;"></i>
+            <p class="text-muted mt-2">Объявления не найдены</p>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно добавления объявления -->
+<div class="modal fade" id="addAdModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-plus-square"></i> Добавить объявление</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addAdForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="adUserId" class="form-label">Пользователь <span class="text-danger">*</span></label>
+                        <select class="form-select" id="adUserId" required>
+                            <option value="">Выберите пользователя</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="adId" class="form-label">ID объявления <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="adId" placeholder="12345" required>
+                        <div class="form-text">ID объявления с сайта Rieltor.ua</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="maxBid" class="form-label">Максимальная ставка (грн) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="maxBid" placeholder="1000" min="1" required>
+                        <div class="form-text">Максимальная сумма для автоматических ставок</div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="automaticRebid" checked>
+                            <label class="form-check-label" for="automaticRebid">
+                                Включить автопереставление
+                            </label>
+                        </div>
+                        <div class="form-text">Автоматически переставлять ставки в рамках лимита</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-check-lg"></i> Добавить
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно редактирования объявления -->
+<div class="modal fade" id="editAdModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-pencil-square"></i> Редактировать объявление</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="editAdForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">ID объявления</label>
+                        <input type="text" class="form-control" id="editAdIdDisplay" readonly>
+                        <div class="form-text">Идентификатор нельзя изменить</div>
+                        <input type="hidden" id="editAdId">
+                        <input type="hidden" id="editUserId">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Пользователь</label>
+                        <input type="text" class="form-control" id="editUserDisplay" readonly>
+                        <div class="form-text">Пользователя нельзя изменить</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editMaxBid" class="form-label">Максимальная ставка (грн) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="editMaxBid" placeholder="1000" min="1" required>
+                        <div class="form-text">Максимальная сумма для автоматических ставок</div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="editAutomaticRebid">
+                            <label class="form-check-label" for="editAutomaticRebid">
+                                Включить автопереставление
+                            </label>
+                        </div>
+                        <div class="form-text">Автоматически переставлять ставки в рамках лимита</div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="editAutoupdate">
+                            <label class="form-check-label" for="editAutoupdate">
+                                Автообновление (+49 грн/день)
+                            </label>
+                        </div>
+                        <div class="form-text">Ежедневное обновление даты размещения</div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="editQuickly">
+                            <label class="form-check-label" for="editQuickly">
+                                Быстрое размещение (+99 грн/день)
+                            </label>
+                        </div>
+                        <div class="form-text">Большое фото и дополнительная метка</div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="editBirdPremium">
+                            <label class="form-check-label" for="editBirdPremium">
+                                Bird Premium (+499 грн/день)
+                            </label>
+                        </div>
+                        <div class="form-text">Премиум размещение на платформе Bird</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg"></i> Сохранить изменения
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно подтверждения удаления -->
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header border-0">
+                <h5 class="modal-title text-danger">
+                    <i class="bi bi-exclamation-triangle"></i> Подтверждение
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <p class="mb-3">Вы уверены, что хотите удалить объявление <strong id="deleteAdId">?</strong></p>
+                <p class="text-muted small mb-0">Это действие нельзя отменить.</p>
+            </div>
+            <div class="modal-footer border-0 justify-content-center">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteBtn">
+                    <i class="bi bi-trash"></i> Удалить
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let ads = [];
+let users = [];
+
+// Загрузка пользователей для фильтра и формы
+async function loadUsers() {
+    try {
+        const response = await fetch('/api/users/');
+        users = await response.json();
+        
+        // Обновляем фильтр
+        const userFilter = document.getElementById('userFilter');
+        userFilter.innerHTML = '<option value="">Все пользователи</option>';
+        users.forEach(user => {
+            userFilter.innerHTML += `<option value="${user.id}">${user.phone} (${user.name || 'без имени'})</option>`;
+        });
+        
+        // Обновляем форму добавления
+        const adUserId = document.getElementById('adUserId');
+        adUserId.innerHTML = '<option value="">Выберите пользователя</option>';
+        users.forEach(user => {
+            adUserId.innerHTML += `<option value="${user.id}">${user.phone} - ${user.name || 'Без имени'}</option>`;
+        });
+        
+    } catch (error) {
+        console.error('Ошибка загрузки пользователей:', error);
+    }
+}
+
+// Загрузка объявлений
+async function loadAds() {
+    try {
+        document.getElementById('loading').style.display = 'block';
+        document.getElementById('ads-list').style.display = 'none';
+        document.getElementById('no-ads').style.display = 'none';
+
+        const userFilter = document.getElementById('userFilter').value;
+        const url = userFilter ? `/api/ads/?user_id=${userFilter}` : '/api/ads/';
+        
+        const response = await fetch(url);
+        ads = await response.json();
+
+        // Применяем фильтр по статусу
+        const statusFilter = document.getElementById('statusFilter').value;
+        if (statusFilter === 'active') {
+            ads = ads.filter(ad => ad.automatic_rebid);
+        } else if (statusFilter === 'inactive') {
+            ads = ads.filter(ad => !ad.automatic_rebid);
+        }
+
+        document.getElementById('loading').style.display = 'none';
+
+        if (ads.length === 0) {
+            document.getElementById('no-ads').style.display = 'block';
+            return;
+        }
+
+        renderAdsTable();
+        document.getElementById('ads-list').style.display = 'block';
+
+    } catch (error) {
+        console.error('Ошибка загрузки объявлений:', error);
+        document.getElementById('loading').innerHTML = 
+            '<div class="alert alert-danger">Ошибка загрузки данных</div>';
+    }
+}
+
+// Отображение таблицы объявлений
+function renderAdsTable() {
+    const tbody = document.getElementById('ads-table-body');
+    tbody.innerHTML = ads.map(ad => `
+        <tr class="${ad.automatic_rebid ? '' : 'table-secondary'}">
+            <td>
+                <strong>${ad.ad_id}</strong>
+                <br>
+                <a href="https://rieltor.ua/flats-sale/view/${ad.ad_id}/" target="_blank" class="small text-muted">
+                    <i class="bi bi-box-arrow-up-right"></i> Открыть
+                </a>
+            </td>
+            <td>
+                <i class="bi bi-person"></i> 
+                <span class="font-monospace">${ad.user_phone}</span>
+            </td>
+            <td>
+                <span class="badge bg-warning text-dark">${ad.max_bid} грн</span>
+            </td>
+            <td>
+                <span class="badge ${ad.current_rate > 0 ? 'bg-info' : 'bg-secondary'}">${ad.current_rate || 0} грн</span>
+            </td>
+            <td>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" ${ad.automatic_rebid ? 'checked' : ''} 
+                           onchange="toggleAutorebid(${ad.ad_id}, ${ad.user_id}, this)">
+                    <label class="form-check-label">
+                        ${ad.automatic_rebid ? 
+                            '<span class="text-success">Вкл</span>' : 
+                            '<span class="text-muted">Выкл</span>'}
+                    </label>
+                </div>
+            </td>
+            <td>
+                <div class="d-flex flex-wrap gap-1">
+                    ${ad.autoupdate ? '<span class="badge bg-success">Авто</span>' : ''}
+                    ${ad.quickly ? '<span class="badge bg-warning">Быстро</span>' : ''}
+                    ${ad.bird_premium ? '<span class="badge bg-info">Bird</span>' : ''}
+                    ${!ad.autoupdate && !ad.quickly && !ad.bird_premium ? '<span class="text-muted small">Нет</span>' : ''}
+                </div>
+            </td>
+            <td>
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-primary" onclick="editAd(${ad.ad_id}, ${ad.user_id})" title="Редактировать">
+                        <i class="bi bi-pencil-square"></i>
+                    </button>
+                    <button class="btn btn-outline-info" onclick="viewAdHistory(${ad.ad_id})" title="История">
+                        <i class="bi bi-clock-history"></i>
+                    </button>
+                    <button class="btn btn-outline-danger" onclick="deleteAd(${ad.ad_id}, ${ad.user_id})" title="Удалить">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </div>
+            </td>
+        </tr>
+    `).join('');
+}
+
+// Переключение автопереставления
+async function toggleAutorebid(adId, userId, checkbox) {
+    try {
+        const response = await fetch(`/api/ads/${adId}/toggle?user_id=${userId}`, {
+            method: 'PUT'
+        });
+        
+        if (response.ok) {
+            const result = await response.json();
+            showNotification(
+                `Автопереставление ${result.status === 'enabled' ? 'включено' : 'отключено'}`,
+                'success'
+            );
+            
+            // Обновляем список через секунду
+            setTimeout(loadAds, 1000);
+        } else {
+            checkbox.checked = !checkbox.checked; // Возвращаем обратно
+            throw new Error('Ошибка сервера');
+        }
+    } catch (error) {
+        checkbox.checked = !checkbox.checked; // Возвращаем обратно
+        showNotification('Ошибка переключения: ' + error.message, 'danger');
+    }
+}
+
+// Просмотр истории объявления
+function viewAdHistory(adId) {
+    window.location.href = `/history?ad_id=${adId}`;
+}
+
+// Редактирование объявления
+async function editAd(adId, userId) {
+    try {
+        // Находим объявление в загруженных данных
+        const ad = ads.find(a => a.ad_id === adId && a.user_id === userId);
+        if (!ad) {
+            showNotification('Объявление не найдено', 'danger');
+            return;
+        }
+        
+        // Заполняем форму
+        document.getElementById('editAdId').value = ad.ad_id;
+        document.getElementById('editUserId').value = ad.user_id;
+        document.getElementById('editAdIdDisplay').value = ad.ad_id;
+        document.getElementById('editUserDisplay').value = ad.user_phone;
+        document.getElementById('editMaxBid').value = ad.max_bid;
+        document.getElementById('editAutomaticRebid').checked = ad.automatic_rebid;
+        document.getElementById('editAutoupdate').checked = ad.autoupdate || false;
+        document.getElementById('editQuickly').checked = ad.quickly || false;
+        document.getElementById('editBirdPremium').checked = ad.bird_premium || false;
+        
+        // Открываем модальное окно
+        const modal = new bootstrap.Modal(document.getElementById('editAdModal'));
+        modal.show();
+        
+    } catch (error) {
+        console.error('Ошибка открытия редактирования:', error);
+        showNotification('Ошибка открытия формы редактирования', 'danger');
+    }
+}
+
+// Глобальные переменные для удаления
+let deleteAdData = null;
+
+// Удаление объявления - показываем модальное окно подтверждения
+function deleteAd(adId, userId) {
+    console.log('deleteAd called with:', {adId, userId});
+    
+    // Сохраняем данные для удаления
+    deleteAdData = {adId, userId};
+    
+    // Заполняем модальное окно
+    document.getElementById('deleteAdId').textContent = adId;
+    
+    // Показываем модальное окно
+    const modal = new bootstrap.Modal(document.getElementById('confirmDeleteModal'));
+    modal.show();
+}
+
+// Подтверждение удаления
+async function confirmDelete() {
+    if (!deleteAdData) {
+        console.error('No delete data available');
+        return;
+    }
+    
+    const {adId, userId} = deleteAdData;
+    console.log('User confirmed deletion, proceeding...', {adId, userId});
+    
+    try {
+        showNotification('Удаление объявления...', 'info');
+        
+        // Закрываем модальное окно подтверждения
+        const modal = bootstrap.Modal.getInstance(document.getElementById('confirmDeleteModal'));
+        modal.hide();
+        
+        const url = `/api/ads/${adId}?user_id=${userId}`;
+        console.log('Deleting:', url);
+        
+        const response = await fetch(url, {
+            method: 'DELETE'
+        });
+        
+        console.log('Delete response status:', response.status);
+        
+        if (response.ok) {
+            const result = await response.json();
+            console.log('Delete result:', result);
+            showNotification('Объявление успешно удалено', 'success');
+            loadAds();
+        } else {
+            const errorText = await response.text();
+            console.error('Delete failed with status:', response.status, 'Response:', errorText);
+            throw new Error(`Ошибка сервера (${response.status})`);
+        }
+    } catch (error) {
+        console.error('Delete error:', error);
+        showNotification('Ошибка удаления: ' + error.message, 'danger');
+    } finally {
+        deleteAdData = null;
+    }
+}
+
+// Добавление объявления
+document.getElementById('addAdForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="bi bi-arrow-repeat spinning"></i> Добавление...';
+    
+    try {
+        const formData = {
+            ad_id: parseInt(document.getElementById('adId').value),
+            user_id: parseInt(document.getElementById('adUserId').value),
+            max_bid: parseInt(document.getElementById('maxBid').value),
+            automatic_rebid: document.getElementById('automaticRebid').checked
+        };
+        
+        const response = await fetch('/api/ads/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(formData)
+        });
+        
+        if (response.ok) {
+            // Закрываем модальное окно
+            const modal = bootstrap.Modal.getInstance(document.getElementById('addAdModal'));
+            modal.hide();
+            
+            // Очищаем форму
+            document.getElementById('addAdForm').reset();
+            
+            // Перезагружаем список
+            await loadAds();
+            
+            // Показываем уведомление
+            showNotification('Объявление успешно добавлено', 'success');
+        } else {
+            const error = await response.json();
+            throw new Error(error.detail || 'Ошибка сервера');
+        }
+    } catch (error) {
+        showNotification('Ошибка добавления объявления: ' + error.message, 'danger');
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+    }
+});
+
+// Обновление объявления
+document.getElementById('editAdForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="bi bi-arrow-repeat spinning"></i> Сохранение...';
+    
+    try {
+        const formData = {
+            max_bid: parseInt(document.getElementById('editMaxBid').value),
+            automatic_rebid: document.getElementById('editAutomaticRebid').checked,
+            autoupdate: document.getElementById('editAutoupdate').checked,
+            quickly: document.getElementById('editQuickly').checked,
+            bird_premium: document.getElementById('editBirdPremium').checked
+        };
+        
+        const adId = document.getElementById('editAdId').value;
+        const userId = document.getElementById('editUserId').value;
+        
+        const response = await fetch(`/api/ads/${adId}?user_id=${userId}`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(formData)
+        });
+        
+        if (response.ok) {
+            // Закрываем модальное окно
+            const modal = bootstrap.Modal.getInstance(document.getElementById('editAdModal'));
+            modal.hide();
+            
+            // Перезагружаем список
+            await loadAds();
+            
+            // Показываем уведомление
+            showNotification('Объявление успешно обновлено', 'success');
+        } else {
+            const error = await response.json();
+            throw new Error(error.detail || 'Ошибка сервера');
+        }
+    } catch (error) {
+        showNotification('Ошибка обновления объявления: ' + error.message, 'danger');
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+    }
+});
+
+// Фильтры
+document.getElementById('userFilter').addEventListener('change', loadAds);
+document.getElementById('statusFilter').addEventListener('change', loadAds);
+
+// Показ уведомления
+function showNotification(message, type) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+    alertDiv.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+    alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.body.appendChild(alertDiv);
+    
+    // Автоматически скрывать через 5 секунд
+    setTimeout(() => {
+        if (alertDiv.parentNode) {
+            alertDiv.remove();
+        }
+    }, 5000);
+}
+
+// Обработчик кнопки подтверждения удаления
+document.getElementById('confirmDeleteBtn').addEventListener('click', confirmDelete);
+
+// Инициализация
+loadUsers().then(loadAds);
+</script>
+
+<style>
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.spinning {
+    animation: spin 1s linear infinite;
+}
+
+.font-monospace {
+    font-family: 'Courier New', Courier, monospace;
+}
+</style>
+{% endblock %}

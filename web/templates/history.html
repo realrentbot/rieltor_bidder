@@ -1,0 +1,315 @@
+{% extends "base.html" %}
+
+{% block title %}История ставок - Rieltor Bidder{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-clock-history"></i> История ставок</h2>
+    <button class="btn btn-outline-primary" onclick="loadHistory()">
+        <i class="bi bi-arrow-clockwise"></i> Обновить
+    </button>
+</div>
+
+<!-- Фильтры -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row align-items-end">
+            <div class="col-md-3">
+                <label for="adIdFilter" class="form-label">ID объявления:</label>
+                <input type="number" id="adIdFilter" class="form-control" placeholder="Все объявления">
+            </div>
+            <div class="col-md-3">
+                <label for="limitFilter" class="form-label">Количество записей:</label>
+                <select id="limitFilter" class="form-select">
+                    <option value="20">20 записей</option>
+                    <option value="50" selected>50 записей</option>
+                    <option value="100">100 записей</option>
+                    <option value="200">200 записей</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="statusFilter" class="form-label">Статус:</label>
+                <select id="statusFilter" class="form-select">
+                    <option value="">Все</option>
+                    <option value="success">Только успешные</option>
+                    <option value="error">Только ошибки</option>
+                </select>
+            </div>
+            <div class="col-md-3 mt-2">
+                <button class="btn btn-primary w-100" onclick="loadHistory()">
+                    <i class="bi bi-funnel"></i> Применить фильтры
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="bi bi-list-ul"></i> Журнал операций</h5>
+        <small class="text-muted" id="history-count">Загрузка...</small>
+    </div>
+    <div class="card-body">
+        <div id="loading" class="text-center py-3">
+            <div class="spinner-border text-info" role="status">
+                <span class="visually-hidden">Загрузка...</span>
+            </div>
+        </div>
+        
+        <div id="history-list" style="display: none;">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead class="table-light">
+                        <tr>
+                            <th width="10%">Статус</th>
+                            <th width="15%">Время</th>
+                            <th width="10%">ID объявл.</th>
+                            <th width="10%">Пользователь</th>
+                            <th width="25%">Ставки (грн)</th>
+                            <th width="30%">Ошибка / Детали</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body">
+                        <!-- Данные будут загружены через JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="no-history" class="text-center py-4" style="display: none;">
+            <i class="bi bi-clock-history text-muted" style="font-size: 3rem;"></i>
+            <p class="text-muted mt-2">История операций пуста</p>
+        </div>
+    </div>
+</div>
+
+<!-- Статистика -->
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="card text-center border-success">
+            <div class="card-body">
+                <h4 class="text-success mb-1" id="success-count">0</h4>
+                <small class="text-muted">Успешных операций</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center border-danger">
+            <div class="card-body">
+                <h4 class="text-danger mb-1" id="error-count">0</h4>
+                <small class="text-muted">Ошибок</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center border-info">
+            <div class="card-body">
+                <h4 class="text-info mb-1" id="total-amount">0</h4>
+                <small class="text-muted">Общая сумма ставок (грн)</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center border-warning">
+            <div class="card-body">
+                <h4 class="text-warning mb-1" id="avg-amount">0</h4>
+                <small class="text-muted">Средняя ставка (грн)</small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let history = [];
+
+// Загрузка истории
+async function loadHistory() {
+    try {
+        document.getElementById('loading').style.display = 'block';
+        document.getElementById('history-list').style.display = 'none';
+        document.getElementById('no-history').style.display = 'none';
+
+        const adIdFilter = document.getElementById('adIdFilter').value;
+        const limitFilter = document.getElementById('limitFilter').value;
+        
+        let url = `/api/bidder/history?limit=${limitFilter}`;
+        if (adIdFilter) {
+            url += `&ad_id=${adIdFilter}`;
+        }
+        
+        const response = await fetch(url);
+        const data = await response.json();
+        history = data.history || [];
+
+        // Применяем фильтр по статусу
+        const statusFilter = document.getElementById('statusFilter').value;
+        let filteredHistory = history;
+        if (statusFilter === 'success') {
+            filteredHistory = history.filter(h => h.success);
+        } else if (statusFilter === 'error') {
+            filteredHistory = history.filter(h => !h.success);
+        }
+
+        document.getElementById('loading').style.display = 'none';
+
+        if (filteredHistory.length === 0) {
+            document.getElementById('no-history').style.display = 'block';
+            document.getElementById('history-count').textContent = 'Нет данных';
+            return;
+        }
+
+        renderHistoryTable(filteredHistory);
+        updateStatistics(filteredHistory);
+        document.getElementById('history-list').style.display = 'block';
+        document.getElementById('history-count').textContent = `Показано ${filteredHistory.length} записей`;
+
+    } catch (error) {
+        console.error('Ошибка загрузки истории:', error);
+        document.getElementById('loading').innerHTML = 
+            '<div class="alert alert-danger">Ошибка загрузки данных</div>';
+    }
+}
+
+// Отображение таблицы истории
+function renderHistoryTable(data) {
+    const tbody = document.getElementById('history-table-body');
+    tbody.innerHTML = data.map(record => {
+        const timestamp = new Date(record.timestamp).toLocaleString('ru-RU');
+        const statusBadge = record.success 
+            ? '<span class="badge bg-success"><i class="bi bi-check-circle"></i> OK</span>'
+            : '<span class="badge bg-danger"><i class="bi bi-x-circle"></i> ERR</span>';
+        
+        const bidInfo = record.success 
+            ? `<span class="text-muted">${record.old_rate}</span> → <span class="fw-bold text-primary">${record.new_rate}</span>
+               <br><small class="text-muted">Представник: ${record.representability_rate}</small>`
+            : `<span class="text-muted">${record.old_rate || 0}</span> → <span class="text-muted">${record.new_rate || 0}</span>`;
+        
+        const errorInfo = record.error_message 
+            ? `<span class="text-danger small">${record.error_message}</span>`
+            : (record.success 
+                ? '<span class="text-success small">Ставка успешно размещена</span>' 
+                : '<span class="text-muted small">Нет дополнительных деталей</span>');
+
+        return `
+            <tr class="${record.success ? '' : 'table-danger'}">
+                <td>${statusBadge}</td>
+                <td>
+                    <small class="font-monospace">${timestamp}</small>
+                </td>
+                <td>
+                    <strong>${record.ad_id}</strong>
+                    <br>
+                    <a href="https://rieltor.ua/flats-sale/view/${record.ad_id}/" 
+                       target="_blank" class="small text-muted">
+                        <i class="bi bi-box-arrow-up-right"></i>
+                    </a>
+                </td>
+                <td>
+                    <span class="badge bg-secondary">${record.user_id}</span>
+                </td>
+                <td>${bidInfo}</td>
+                <td>${errorInfo}</td>
+            </tr>
+        `;
+    }).join('');
+}
+
+// Обновление статистики
+function updateStatistics(data) {
+    const successCount = data.filter(h => h.success).length;
+    const errorCount = data.filter(h => !h.success).length;
+    
+    const successfulBids = data.filter(h => h.success && h.new_rate > 0);
+    const totalAmount = successfulBids.reduce((sum, h) => sum + (h.new_rate || 0), 0);
+    const avgAmount = successfulBids.length > 0 ? Math.round(totalAmount / successfulBids.length) : 0;
+    
+    document.getElementById('success-count').textContent = successCount;
+    document.getElementById('error-count').textContent = errorCount;
+    document.getElementById('total-amount').textContent = totalAmount.toLocaleString('ru-RU');
+    document.getElementById('avg-amount').textContent = avgAmount.toLocaleString('ru-RU');
+}
+
+// Обработчики фильтров
+document.getElementById('adIdFilter').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+        loadHistory();
+    }
+});
+
+document.getElementById('statusFilter').addEventListener('change', () => {
+    if (history.length > 0) {
+        // Применяем фильтр без новой загрузки
+        const statusFilter = document.getElementById('statusFilter').value;
+        let filteredHistory = history;
+        if (statusFilter === 'success') {
+            filteredHistory = history.filter(h => h.success);
+        } else if (statusFilter === 'error') {
+            filteredHistory = history.filter(h => !h.success);
+        }
+        
+        if (filteredHistory.length === 0) {
+            document.getElementById('history-list').style.display = 'none';
+            document.getElementById('no-history').style.display = 'block';
+            document.getElementById('history-count').textContent = 'Нет данных для выбранного фильтра';
+        } else {
+            renderHistoryTable(filteredHistory);
+            updateStatistics(filteredHistory);
+            document.getElementById('no-history').style.display = 'none';
+            document.getElementById('history-list').style.display = 'block';
+            document.getElementById('history-count').textContent = `Показано ${filteredHistory.length} записей`;
+        }
+    }
+});
+
+// Автоматическое обновление каждые 30 секунд
+let autoRefreshInterval;
+
+function startAutoRefresh() {
+    autoRefreshInterval = setInterval(() => {
+        // Обновляем только если не применены фильтры
+        if (!document.getElementById('adIdFilter').value && 
+            !document.getElementById('statusFilter').value) {
+            loadHistory();
+        }
+    }, 30000);
+}
+
+function stopAutoRefresh() {
+    if (autoRefreshInterval) {
+        clearInterval(autoRefreshInterval);
+    }
+}
+
+// Проверяем URL параметры при загрузке
+function checkUrlParams() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const adId = urlParams.get('ad_id');
+    
+    if (adId) {
+        document.getElementById('adIdFilter').value = adId;
+    }
+}
+
+// Инициализация
+checkUrlParams();
+loadHistory();
+startAutoRefresh();
+
+// Останавливаем автообновление при уходе со страницы
+window.addEventListener('beforeunload', stopAutoRefresh);
+</script>
+
+<style>
+.font-monospace {
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 0.85em;
+}
+
+.table-sm td {
+    padding: 0.5rem 0.25rem;
+    vertical-align: middle;
+}
+</style>
+{% endblock %}

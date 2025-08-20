@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+
+{% block title %}Дашборд - Rieltor Bidder{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Управление Bidder'ом -->
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-gear-fill"></i> Управление Bidder'ом</h5>
+                <div class="btn-group btn-group-sm" role="group">
+                    <button id="start-bidder" class="btn btn-success" disabled>
+                        <i class="bi bi-play-fill"></i> Запустить
+                    </button>
+                    <button id="stop-bidder" class="btn btn-danger" disabled>
+                        <i class="bi bi-stop-fill"></i> Остановить
+                    </button>
+                    <button id="run-once" class="btn btn-info" disabled>
+                        <i class="bi bi-arrow-clockwise"></i> Разовый запуск
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="bidder-status" class="alert alert-secondary">
+                    <div class="d-flex justify-content-between">
+                        <span><strong>Статус:</strong> <span id="status-text">Загрузка...</span></span>
+                        <small id="last-update" class="text-muted"></small>
+                    </div>
+                </div>
+
+                <div class="row text-center g-3">
+                    <div class="col-6 col-md-3">
+                        <div class="card bg-primary text-white">
+                            <div class="card-body p-3">
+                                <h4 id="active-ads" class="mb-1">0</h4>
+                                <small>Активных объявлений</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="card bg-info text-white">
+                            <div class="card-body p-3">
+                                <h4 id="total-users" class="mb-1">0</h4>
+                                <small>Пользователей</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="card bg-success text-white">
+                            <div class="card-body p-3">
+                                <h4 id="recent-bids" class="mb-1">0</h4>
+                                <small>Успешных ставок</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <div class="card bg-warning text-white">
+                            <div class="card-body p-3">
+                                <h4 id="recent-errors" class="mb-1">0</h4>
+                                <small>Ошибок</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <h6>Настройки запуска:</h6>
+                    <div class="row align-items-end">
+                        <div class="col-md-4">
+                            <label for="interval-input" class="form-label">Интервал (секунды):</label>
+                            <input type="number" id="interval-input" class="form-control" value="300" min="60" max="3600">
+                        </div>
+                        <div class="col-md-8 mt-2">
+                            <small class="text-muted">
+                                Рекомендуется: 180-600 секунд (3-10 минут)
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Боковая панель -->
+    <div class="col-lg-4">
+        <!-- Быстрые действия -->
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-lightning-fill"></i> Быстрые действия</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="/users" class="btn btn-outline-primary">
+                        <i class="bi bi-person-plus"></i> Добавить пользователя
+                    </a>
+                    <a href="/ads" class="btn btn-outline-success">
+                        <i class="bi bi-plus-square"></i> Добавить объявление
+                    </a>
+                    <a href="/history" class="btn btn-outline-info">
+                        <i class="bi bi-graph-up"></i> Просмотреть историю
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Информация о тарифах -->
+        <div class="card shadow-sm mt-3">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-info-circle-fill"></i> Тарифные зоны Rieltor.ua</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush">
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span>&lt; 248 грн</span>
+                        <span class="badge bg-secondary">Обычная</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span>248-647 грн</span>
+                        <span class="badge bg-info">Quickly (-99)</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span>648-746 грн</span>
+                        <span class="badge bg-warning text-dark">Bird (-499)</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between px-0">
+                        <span>747+ грн</span>
+                        <span class="badge bg-success">Bird+Quick (-598)</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let statusInterval;
+
+// Функция обновления статуса
+async function updateStatus() {
+    try {
+        const response = await fetch('/api/bidder/status');
+        const data = await response.json();
+
+        const statusElement = document.getElementById('status-text');
+        const isRunning = data.is_running;
+
+        statusElement.innerHTML = isRunning
+            ? '<i class="bi bi-play-circle-fill status-running"></i> Работает'
+            : '<i class="bi bi-stop-circle-fill status-stopped"></i> Остановлен';
+
+        // Обновляем статистику
+        document.getElementById('active-ads').textContent = data.stats.active_ads || 0;
+        document.getElementById('total-users').textContent = data.stats.total_users || 0;
+        document.getElementById('recent-bids').textContent = data.stats.recent_bids || 0;
+        document.getElementById('recent-errors').textContent = data.stats.recent_errors || 0;
+
+        // Управляем кнопками
+        document.getElementById('start-bidder').disabled = isRunning;
+        document.getElementById('stop-bidder').disabled = !isRunning;
+        document.getElementById('run-once').disabled = isRunning;
+
+        // Обновляем время
+        document.getElementById('last-update').textContent =
+            'Обновлено: ' + new Date().toLocaleTimeString();
+
+        // Обновляем статус алерта
+        const statusAlert = document.getElementById('bidder-status');
+        statusAlert.className = isRunning
+            ? 'alert alert-success'
+            : 'alert alert-secondary';
+
+    } catch (error) {
+        console.error('Ошибка обновления статуса:', error);
+        document.getElementById('status-text').innerHTML =
+            '<i class="bi bi-exclamation-triangle-fill text-danger"></i> Ошибка подключения';
+    }
+}
+
+// Обработчики кнопок
+document.getElementById('start-bidder').addEventListener('click', async () => {
+    const interval = document.getElementById('interval-input').value;
+    try {
+        const response = await fetch('/api/bidder/start', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({interval: parseInt(interval)})
+        });
+        const result = await response.json();
+
+        if (result.status === 'started') {
+            setTimeout(updateStatus, 1000);
+        } else {
+            alert('Bidder уже работает');
+        }
+    } catch (error) {
+        alert('Ошибка запуска bidder\'а: ' + error.message);
+    }
+});
+
+document.getElementById('stop-bidder').addEventListener('click', async () => {
+    try {
+        await fetch('/api/bidder/stop', {method: 'POST'});
+        setTimeout(updateStatus, 1000);
+    } catch (error) {
+        alert('Ошибка остановки bidder\'а: ' + error.message);
+    }
+});
+
+document.getElementById('run-once').addEventListener('click', async () => {
+    const button = document.getElementById('run-once');
+    const originalText = button.innerHTML;
+
+    button.disabled = true;
+    button.innerHTML = '<i class="bi bi-arrow-repeat spinning"></i> Выполняется...';
+
+    try {
+        const response = await fetch('/api/bidder/run-once', {method: 'POST'});
+        const result = await response.json();
+
+        if (result.status === 'completed') {
+            setTimeout(updateStatus, 1000);
+            // Показываем результат
+            const stats = result.stats;
+            alert(`Цикл завершен:\n` +
+                  `Обработано: ${stats.processed}\n` +
+                  `Пользователей: ${stats.users_processed}\n` +
+                  `Ошибок: ${stats.errors}`);
+        } else {
+            alert('Ошибка выполнения: ' + result.message);
+        }
+    } catch (error) {
+        alert('Ошибка выполнения разового запуска: ' + error.message);
+    } finally {
+        button.disabled = false;
+        button.innerHTML = originalText;
+    }
+});
+
+// Автообновление статуса каждые 10 секунд
+statusInterval = setInterval(updateStatus, 10000);
+
+// Первоначальная загрузка
+updateStatus();
+
+// Очистка при уходе со страницы
+window.addEventListener('beforeunload', () => {
+    if (statusInterval) {
+        clearInterval(statusInterval);
+    }
+});
+</script>
+
+<style>
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.spinning {
+    animation: spin 1s linear infinite;
+}
+</style>
+{% endblock %}

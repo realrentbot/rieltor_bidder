@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Страница не найдена - Rieltor Bidder{% endblock %}
+
+{% block content %}
+<div class="container text-center">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="py-5">
+                <i class="bi bi-exclamation-triangle-fill text-warning display-1"></i>
+                <h1 class="display-4 mt-3">404</h1>
+                <h2 class="h4 text-muted mb-4">Страница не найдена</h2>
+                <p class="text-muted mb-4">
+                    Извините, но запрашиваемая вами страница не существует или была перемещена.
+                </p>
+                <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                    <a href="/" class="btn btn-primary">
+                        <i class="bi bi-house-fill"></i> На главную
+                    </a>
+                    <button class="btn btn-outline-secondary" onclick="history.back()">
+                        <i class="bi bi-arrow-left"></i> Назад
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

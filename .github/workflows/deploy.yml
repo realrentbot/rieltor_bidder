@@ -1,0 +1,58 @@
+name: Deploy to Hetzner VPS
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:  # Ручной запуск
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup SSH
+      uses: webfactory/ssh-agent@v0.7.0
+      with:
+        ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+    - name: Add server to known hosts
+      run: |
+        mkdir -p ~/.ssh
+        ssh-keyscan -H ${{ secrets.SERVER_HOST }} >> ~/.ssh/known_hosts
+
+    - name: Deploy to server
+      run: |
+        ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} << 'EOF'
+          cd /home/${{ secrets.SERVER_USER }}/rieltor-bidder
+          git pull origin main
+          docker-compose down
+          docker-compose build --no-cache
+          docker-compose up -d
+          echo "Deployment completed!"
+        EOF
+
+    - name: Health check
+      run: |
+        sleep 30
+        ssh ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_HOST }} << 'EOF'
+          if curl -f -s http://localhost:8000/api/bidder/status > /dev/null; then
+            echo "✅ Health check passed"
+          else
+            echo "❌ Health check failed"
+            docker-compose logs --tail=50 rieltor-bidder
+            exit 1
+          fi
+        EOF
+
+    - name: Notify on success
+      if: success()
+      run: |
+        echo "🎉 Deployment successful!"
+
+    - name: Notify on failure
+      if: failure()
+      run: |
+        echo "💥 Deployment failed!"
